@@ -48,7 +48,7 @@ Symbols are NSE symbols: `RELIANCE`, `HDFCBANK`, `M&M`, `BAJAJ-AUTO` (quote
 itself and drops it again in what it prints and writes. Prices are rupees.
 
 Other flags: `--or-minutes N` (default 15), `--min-bars-below N` (vwap,
-default 3), `--gap-pct X` (gap, default 1.0), `--json`, `--offline FILE` (a
+default 3), `--min-above-pct X` (vwap, default 0), `--gap-pct X` (gap, default 1.0), `--json`, `--offline FILE` (a
 saved Yahoo chart JSON, `.json` or `.json.gz`, or a folder of
 `<SYMBOL>.json`), `--now "2026-11-23 09:45"` (India time) to replay a day.
 `watch` with `--now` or `--offline` runs on a simulated clock and replays the
@@ -112,6 +112,9 @@ opening range, obey the same time limits and write the same
   (high + low + close) / 3. The trigger is the first completed bar that
   closes above VWAP right after at least 3 bars in a row closed at or under
   it (`--min-bars-below N`). A close exactly at VWAP is not above it.
+  With `--min-above-pct X` the reclaim close must be X percent over VWAP;
+  a close above VWAP but inside that margin counts as still at VWAP (no
+  trigger, the run of bars goes on).
   With `--min-volume-x X` the trigger bar also needs X times the average
   volume of the session's earlier bars.
 - **Its natural stop** is the pullback low: the lowest low of those bars at

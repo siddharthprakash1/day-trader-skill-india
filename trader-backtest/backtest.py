@@ -620,7 +620,7 @@ def find_entry(setup, day, p, prev_close=None):
             if v is None:
                 run, run_low = 0, None
                 continue
-            if b["c"] > v:
+            if b["c"] > v * (1 + p.get("min_above_pct", 0.0) / 100.0):
                 if run >= p["min_bars_below"] and k >= k_min:
                     return {"k": k, "entry": b["c"], "stop_raw": D(min(run_low, b["l"])), "vwap": round(v, 2),
                             "bars_below": run}, None
@@ -790,7 +790,8 @@ def few_line(n, min_trades):
 def setup_title(setup, params):
     name = SETUP_NAMES[setup]
     if setup == "vwap":
-        return name % params["min_bars_below"]
+        m = params.get("min_above_pct") or 0
+        return (name % params["min_bars_below"]) + ("; the close at least %g %% above VWAP" % m if m else "")
     if setup == "gap":
         return name % ("%g" % params["gap_pct"])
     return name
@@ -1029,6 +1030,8 @@ def build_params(a, cfg):
     max_order = float(pick("max_order", "max_order_inr"))
     if not risk > 0:
         raise BTError("--risk must be above 0 rupees")
+    if getattr(a, "min_above_pct", 0.0) < 0:
+        raise BTError("--min-above-pct is 0 or more")
     if max_order < 0 or a.target_r <= 0 or a.gap_pct <= 0 or a.min_bars_below < 1 or a.min_trades < 1:
         raise BTError("--max-order is 0 or more; --target-r, --gap-pct, --min-bars-below and --min-trades are above 0")
     last = (flat - OPEN_MIN) // 5 - 1
@@ -1037,6 +1040,7 @@ def build_params(a, cfg):
     rates, changed = load_charges(cfg)
     params = {"setups": setups, "risk_inr": risk, "max_order_inr": max_order, "target_r": float(a.target_r),
               "gap_pct": float(a.gap_pct), "min_bars_below": int(a.min_bars_below), "min_trades": int(a.min_trades),
+              "min_above_pct": float(getattr(a, "min_above_pct", 0.0)),
               "no_entries_before": clock24(before), "no_entries_after": clock24(after), "flat_by": clock24(flat),
               "or_minutes": 5 * OR_BARS, "last": last, "k_min": k_min, "k_max": k_max,
               "charges_overridden": changed}
@@ -1223,6 +1227,8 @@ def main(argv=None):
     p.add_argument("--target-r", type=float, default=2.0, help="target as a multiple of the risk (default 2)")
     p.add_argument("--gap-pct", type=float, default=1.0, help="gap: percent above the previous close (default 1)")
     p.add_argument("--min-bars-below", type=int, default=3, help="vwap: bars at or under VWAP first (default 3)")
+    p.add_argument("--min-above-pct", type=float, default=0.0,
+                   help="vwap: the reclaim close must be at least this percent above VWAP (default 0)")
     p.add_argument("--flat-by", help="HH:MM India time (default: flat_by in the config, 15:00)")
     p.add_argument("--min-trades", type=int, default=MIN_TRADES,
                    help="under this many trades a setup says it proves nothing (default %d)" % MIN_TRADES)

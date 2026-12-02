@@ -103,6 +103,20 @@ class VwapReclaim(unittest.TestCase):
         self.assertIn("Nothing was placed", text)
         self.assertNotIn("Opening range", text)
 
+    def test_a_margin_above_vwap(self):
+        # the 9:35 bar is 0.53 % over VWAP: inside a 0.6 % margin it still counts as at VWAP, so the run goes on
+        # and the 9:40 bar, 0.92 % over, is the trigger after 5 bars
+        r = at("2026-11-23 15:31", setup="vwap", min_above_pct=0.6)
+        t = r["trigger"]
+        self.assertEqual((r["status"], t["time"], t["bars_below"], t["pct_over"]), ("triggered", "9:45 AM", 5, 0.92))
+        self.assertEqual(r["vwap"]["min_above_pct"], 0.6)
+        r = at("2026-11-23 09:41", setup="vwap", min_above_pct=0.6)
+        self.assertEqual(r["status"], "waiting")
+        self.assertIn("inside the 0.6% margin a reclaim needs", r["reason"])
+        self.assertEqual(at("2026-11-23 15:31", setup="vwap", min_above_pct=0)["trigger"]["time"], "9:40 AM")
+        with self.assertRaises(entry.EntryError):
+            at("2026-11-23 09:41", setup="vwap", min_above_pct=-0.1)
+
     def test_waits_while_the_bar_is_still_forming(self):
         r = at("2026-11-23 09:36", setup="vwap")
         self.assertEqual((r["status"], r["vwap"]["bars_below"]), ("waiting", 3))

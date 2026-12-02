@@ -257,6 +257,14 @@ class EntryRules(unittest.TestCase):
         self.assertEqual(found["bars_below"], 4)         # the flat 9:15 bar closed AT VWAP: at or under
         self.assertEqual(found["stop_raw"], Decimal("98.5"))         # the pullback low
 
+    def test_vwap_margin_above(self):
+        # the 9:35 close of 100.9 is 1.39 % over VWAP 99.52: a 1 % margin keeps it, 1.5 % does not
+        found, _ = bt.find_entry("vwap", vwap_day(), params(min_above_pct=1.0))
+        self.assertEqual((found["k"], found["entry"]), (4, 100.9))
+        self.assertEqual(bt.find_entry("vwap", vwap_day(), params(min_above_pct=1.5)), (None, "no trigger"))
+        self.assertIn("at least 0.2 % above VWAP", bt.setup_title("vwap", params(min_above_pct=0.2)))
+        self.assertNotIn("above VWAP;", bt.setup_title("vwap", params()))
+
     def test_vwap_needs_the_bars_under_first(self):
         self.assertEqual(bt.find_entry("vwap", vwap_day(), params(min_bars_below=5)), (None, "no trigger"))
         day = vwap_day(v0=0)

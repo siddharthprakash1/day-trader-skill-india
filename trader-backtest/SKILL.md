@@ -42,7 +42,7 @@ python "${CLAUDE_SKILL_DIR}/backtest.py" show                        # the saved
 
 Other flags: `--setups orb,vwap,gap` (default all three), `--risk RUPEES`,
 `--max-order RUPEES` (0 lifts the limit), `--target-r 2`, `--gap-pct 1`,
-`--min-bars-below 3`, `--flat-by 15:00`, `--min-trades 30`, `--no-fetch`
+`--min-bars-below 3`, `--min-above-pct 0` (vwap), `--flat-by 15:00`, `--min-trades 30`, `--no-fetch`
 (only what is already in today's cache), `--offline DIR` (saved
 `<SYMBOL>-60d5m.json` files), `--pause SECONDS` (0.5 or more), `--trades`
 (keep every simulated trade in the JSON), `--json`, `--quiet`, `--no-write`,
@@ -217,7 +217,7 @@ run for `TCS` alone printed, under the gap setup:
   fills, survivorship, holes in the data, and that picking the best one of
   several setups overstates it.
 - "Too few trades to conclude anything" is the whole answer under 30 trades.
-- Do not tune `--gap-pct`, `--min-bars-below` or `--target-r` until a number
+- Do not tune `--gap-pct`, `--min-bars-below`, `--min-above-pct` or `--target-r` until a number
   looks good: every extra try makes the best result more of an accident.
 - The best and worst symbols are a few dozen trades each at most. Never
   present them as stocks the setup "works on".

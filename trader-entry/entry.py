@@ -110,6 +110,8 @@ DEFAULTS = {"no_entries_before": "09:30", "no_entries_after": "14:30"}
 SETUPS = ("orb", "level", "vwap", "gap")
 RANGED = ("orb", "gap")          # setups whose level is the opening-range high
 MIN_BARS_BELOW = 3               # vwap: bars in a row at or under VWAP before a reclaim counts
+MIN_ABOVE_PCT = 0.0              # vwap: how far above VWAP the reclaim close must be (a close above VWAP but
+                                 # inside this margin counts as still at VWAP: no trigger, the run goes on)
 GAP_PCT = 1.0                    # gap: the open is at least this percent above the previous close
 EPOCH = datetime.datetime(1970, 1, 1)
 
@@ -475,7 +477,8 @@ def level_words(setup):
 
 
 def evaluate(chart, now_utc, setup="orb", or_minutes=15, interval="5m", level=None,
-             min_volume_x=None, cfg=None, min_bars_below=MIN_BARS_BELOW, gap_pct=GAP_PCT):
+             min_volume_x=None, cfg=None, min_bars_below=MIN_BARS_BELOW, gap_pct=GAP_PCT,
+             min_above_pct=MIN_ABOVE_PCT):
     """Pure function: the setup's status at now_utc from one session's bars."""
     cfg = cfg or dict(DEFAULTS)
     if interval not in INTERVALS:
@@ -489,6 +492,8 @@ def evaluate(chart, now_utc, setup="orb", or_minutes=15, interval="5m", level=No
         raise EntryError("--min-bars-below must be 1 or more")
     if setup == "gap" and not float(gap_pct) > 0:
         raise EntryError("--gap-pct must be above 0")
+    if setup == "vwap" and not float(min_above_pct) >= 0:
+        raise EntryError("--min-above-pct must be 0 or more")
     if setup == "level" and level is None:
         raise EntryError("--setup level needs --level PRICE (for example a 20-day high)")
     n_or = or_minutes * 60 // step
@@ -558,7 +563,7 @@ def evaluate(chart, now_utc, setup="orb", or_minutes=15, interval="5m", level=No
                                 "complete": local >= or_end, "avg_volume": int(round(avg_vol))}
     if setup == "vwap":
         return _vwap_reclaim(res, bars, pending, local, before, cutoff, close_dt, dt,
-                             int(min_bars_below), min_volume_x)
+                             int(min_bars_below), min_volume_x, float(min_above_pct))
     if setup == "gap":
         first = next((b for b in bars if b["slot"] == 0), None)
         if first is None and local >= or_end:
@@ -650,7 +655,7 @@ def evaluate(chart, now_utc, setup="orb", or_minutes=15, interval="5m", level=No
     return res
 
 
-def _vwap_reclaim(res, bars, pending, local, before, cutoff, close_dt, dt, need, min_volume_x):
+def _vwap_reclaim(res, bars, pending, local, before, cutoff, close_dt, dt, need, min_volume_x, margin=0.0):
     """The vwap setup on the closed bars (see the docstring at the top). Fills res."""
     if not bars:
         res.update(status="no-data", phase="open", reason="Yahoo sent no bars for %s yet" % res["date"])
@@ -673,7 +678,7 @@ def _vwap_reclaim(res, bars, pending, local, before, cutoff, close_dt, dt, need,
             run, run_low = 0, None
             b["below"] = 0
             continue
-        if b["c"] > v:
+        if b["c"] > v * (1 + margin / 100.0):
             if trig is None and run >= need and before <= b["end"] <= cutoff:
                 vx = (b["v"] / avg) if avg else None
                 if min_volume_x and (vx is None or vx < min_volume_x):
@@ -690,6 +695,7 @@ def _vwap_reclaim(res, bars, pending, local, before, cutoff, close_dt, dt, need,
     last = bars[-1]
     cur = vw[-1]
     res["vwap"] = {"value": r2(cur), "bars_below": last.get("below", 0), "min_bars_below": need,
+                   "min_above_pct": margin,
                    "bars_without_volume": no_vol, "missing_bars": holes}
     if cur is None:
         res.update(status="no-data", phase="open",
@@ -726,6 +732,12 @@ def _vwap_reclaim(res, bars, pending, local, before, cutoff, close_dt, dt, need,
     if last in thin:
         res["reason"] = ("the %s bar closed back above VWAP at %s but on %.2fx the session's average volume, "
                          "under your %.2fx" % (short(last["et"]), rs(last["c"]), last.get("thin_x") or 0, min_volume_x))
+    elif cur < last["c"] <= cur * (1 + margin / 100.0):
+        n = last.get("below", 0)
+        res["reason"] = ("last close %s (%s bar), %+.2f%% over VWAP %s: inside the %g%% margin a reclaim needs, so it "
+                         "still counts as at VWAP; %d bar%s in a row at or near it" % (
+                             rs(last["c"]), short(last["et"]), 100.0 * (last["c"] / cur - 1), rs(cur), margin, n,
+                             "" if n == 1 else "s"))
     elif last["c"] > cur:
         res["reason"] = ("last close %s (%s bar), %s over VWAP %s (%+.2f%%): a reclaim needs %d bars in a row at or "
                          "under VWAP first, then a close back above" % (
@@ -1027,12 +1039,15 @@ def _opts(a, cfg):
         raise EntryError("--min-bars-below must be 1 or more")
     if not a.gap_pct > 0:
         raise EntryError("--gap-pct must be above 0")
+    if not a.min_above_pct >= 0:
+        raise EntryError("--min-above-pct must be 0 or more")
     if a.min_volume_x is not None and a.min_volume_x <= 0:
         raise EntryError("--min-volume-x must be above 0")
     if a.level is not None and a.level <= 0:
         raise EntryError("--level must be a price above 0")
     return {"setup": a.setup, "or_minutes": a.or_minutes, "interval": a.interval, "level": a.level,
-            "min_volume_x": a.min_volume_x, "cfg": cfg, "min_bars_below": a.min_bars_below, "gap_pct": a.gap_pct}
+            "min_volume_x": a.min_volume_x, "cfg": cfg, "min_bars_below": a.min_bars_below, "gap_pct": a.gap_pct,
+            "min_above_pct": a.min_above_pct}
 
 
 def _load(a, sym, now):
@@ -1167,6 +1182,8 @@ def main(argv=None):
                        help="vwap: bars in a row at or under VWAP before the reclaim (default 3)")
         p.add_argument("--gap-pct", type=float, default=GAP_PCT,
                        help="gap: the open is at least this percent above the previous close (default 1.0)")
+        p.add_argument("--min-above-pct", type=float, default=MIN_ABOVE_PCT,
+                       help="vwap: the reclaim close must be at least this percent above VWAP (default 0)")
         p.add_argument("--side", default="buy", choices=["buy", "long", "sell", "short"], help="buy only")
         p.add_argument("--now", help='pretend it is this India time (IST), e.g. "2026-11-23 09:45"')
         p.add_argument("--offline", metavar="PATH", help="saved Yahoo chart JSON (.json/.json.gz) or a folder")
