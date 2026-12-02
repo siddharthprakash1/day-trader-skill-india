@@ -316,6 +316,42 @@ class Cli(unittest.TestCase):
         self.assertEqual((p["setup"], p["entry"], p["stop"], p["target"], p["entry_time"], p["flat_by"]),
                          ("vwap", 2429.0, 2401.1, 2484.8, "9:40 AM", "15:00"))
 
+    def test_a_late_check_plans_from_the_last_close_not_the_trigger(self):
+        # TCS reclaimed VWAP at 9:40 at 2,429.00; checked at 9:52, two newer bars have closed (last: 2,451.60)
+        code, _, _ = run(["check", "TCS", "--setup", "vwap", "--offline", TCS, "--now", "2026-11-23 09:52", "--write"])
+        self.assertEqual(code, 0)
+        with open(os.path.join("trader", "entry.json"), encoding="utf-8") as fh:
+            e = json.load(fh)
+        self.assertEqual((e["price"], e["time"], e["bar_index"]), (2429.0, "9:40 AM", 4))  # the trigger is unchanged
+        self.assertEqual(e["late"], {"price": 2451.6, "time": "9:50 AM", "bar_start": "09:45", "bar_index": 6,
+                                     "minutes": 12})
+        code, text, err = self.plan(["--stop", "price:2401.10", "--now", "2026-11-23 09:52", "--json"])
+        self.assertEqual(code, 0, err)
+        p = json.loads(text)
+        self.assertEqual((p["entry"], p["entry_time"], p["entry_bar"], p["stop"], p["target"]),
+                         (2451.6, "9:50 AM", 6, 2401.1, 2552.6))
+        self.assertEqual(p["late_entry"], {"trigger_price": 2429.0, "trigger_time": "9:40 AM", "minutes": 12})
+        code, text, _ = self.plan(["--stop", "price:2401.10", "--now", "2026-11-23 09:52"])
+        self.assertIn("late entry: it triggered at 9:40 AM at %s2,429.00, 12 minutes ago" % RS, text)
+        # --at-trigger keeps the old behaviour: the trigger bar's price and time
+        code, text, err = self.plan(["--stop", "price:2401.10", "--at-trigger", "--now", "2026-11-23 09:52", "--json"])
+        p = json.loads(text)
+        self.assertEqual((p["entry"], p["entry_time"], p["entry_bar"]), (2429.0, "9:40 AM", 4))
+        self.assertNotIn("late_entry", p)
+        # an --entry price of your own wins over both
+        code, text, err = self.plan(["--stop", "price:2401.10", "--entry", "2440", "--now", "2026-11-23 09:52", "--json"])
+        self.assertEqual(json.loads(text)["entry"], 2440.0)
+
+    def test_a_check_at_the_trigger_bar_is_not_late(self):
+        code, _, _ = run(["check", "TCS", "--setup", "vwap", "--offline", TCS, "--now", "2026-11-23 09:41", "--write"])
+        with open(os.path.join("trader", "entry.json"), encoding="utf-8") as fh:
+            self.assertNotIn("late", json.load(fh))
+        code, _, _ = run(["check", "TCS", "--offline", TCS, "--now", "2026-11-23 09:45", "--write"])
+        with open(os.path.join("trader", "entry.json"), encoding="utf-8") as fh:
+            e = json.load(fh)
+        self.assertEqual((e["setup"], e["price"]), ("orb", 2443.5))
+        self.assertNotIn("late", e)
+
     def test_gap_entry_json_plans_with_the_or_low_stop(self):
         code, _, _ = run(["check", "TCS", "--setup", "gap", "--offline", TCS, "--now", "2026-11-23 09:45", "--write"])
         self.assertEqual(code, 0)

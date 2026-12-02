@@ -564,6 +564,13 @@ def gather(a):
                 "or_high": a.or_high if a.or_high is not None else orr.get("high"),
                 "or_low": a.or_low if a.or_low is not None else orr.get("low"),
                 "or_minutes": orr.get("minutes") or a.or_minutes, "source": path}
+        late = doc.get("late") or {}
+        if late.get("price") is not None and a.entry is None and not getattr(a, "at_trigger", False):
+            # the trigger bar is no longer the last one: plan from what a buy costs now, not the trigger price
+            info["late"] = {"trigger_price": doc.get("price"), "trigger_time": doc.get("time"),
+                            "minutes": late.get("minutes")}
+            info.update(entry=late["price"], entry_time=a.time or late.get("time"),
+                        entry_bar=a.entry_bar if a.entry_bar is not None else late.get("bar_index"))
         if not info["symbol"] or info["entry"] is None:
             raise PlanError("%s has no symbol or price" % path)
     if info["interval"] not in INTERVALS:
@@ -614,6 +621,8 @@ def build_plan(a, now_utc):
             "target": float(c["target"]), "target_r": float(c["target_r"]), "target_label": c["target_label"],
             "risk_per_share": float(c["risk"]), "reward_risk": float(c["reward_risk"]), "flat_by": flat_by,
             "stop_detail": c["stop_detail"], "created_at": now_utc.strftime("%Y-%m-%dT%H:%M:%SZ"), "note": NOTE}
+    if info.get("late"):
+        plan["late_entry"] = info["late"]
     if atr is not None:
         plan["atr"] = round(atr, 4)
         plan["atr_bars"] = atr_n
@@ -653,6 +662,11 @@ def describe(plan):
     out = ["Exit plan: %s long, %s, %s on %s bars" % (
         plan["symbol"], day.strftime("%a %Y-%m-%d"), setup, "5-minute" if plan["interval"] == "5m" else "1-minute")]
     out.append("  Entry         %s%s" % (money(plan["entry"]), when))
+    late = plan.get("late_entry")
+    if late:
+        out.append("                late entry: it triggered at %s at %s%s; a buy now costs the last close"
+                   % (late.get("trigger_time") or "?", money(late["trigger_price"]) if late.get("trigger_price") else "?",
+                      (", %d minutes ago" % late["minutes"]) if late.get("minutes") is not None else ""))
     out.append("  Stop          %s  %s%s" % (money(plan["stop"]), plan["stop_label"],
                                              (": " + plan["stop_detail"]) if plan.get("stop_detail") else ""))
     out.append("  Target        %s  %s" % (money(plan["target"]), plan["target_label"]))
@@ -713,6 +727,8 @@ def main(argv=None):
     p.add_argument("--from", dest="from_path", metavar="PATH", help="entry.json to plan from (default trader/entry.json)")
     p.add_argument("--symbol", help="NSE symbol, e.g. TCS, RELIANCE, M&M")
     p.add_argument("--entry", type=float, help="entry price (or a plan-ahead price with --from)")
+    p.add_argument("--at-trigger", action="store_true",
+                   help="plan from the trigger bar's price even when newer bars have closed (default: the last close)")
     p.add_argument("--or-high", type=float)
     p.add_argument("--or-low", type=float)
     p.add_argument("--or-minutes", type=int, default=15)

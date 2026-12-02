@@ -607,7 +607,8 @@ def evaluate(chart, now_utc, setup="orb", or_minutes=15, interval="5m", level=No
     last = bars[-1] if bars else None
     if last:
         res["last"] = {"bar_start": hm(last["et"]), "close": r2(last["c"]),
-                       "vs_level_pct": r2(100.0 * (last["c"] / lvl - 1))}
+                       "vs_level_pct": r2(100.0 * (last["c"] / lvl - 1)),
+                       "time": ampm(last["end"]), "bar_index": last["slot"]}
 
     if trig:
         vx = (trig["v"] / avg_vol) if avg_vol else None
@@ -696,7 +697,8 @@ def _vwap_reclaim(res, bars, pending, local, before, cutoff, close_dt, dt, need,
         return res
     lvl = trig["vwap"] if trig else cur
     res["level"] = r2(lvl)
-    res["last"] = {"bar_start": hm(last["et"]), "close": r2(last["c"]), "vs_level_pct": r2(100.0 * (last["c"] / cur - 1))}
+    res["last"] = {"bar_start": hm(last["et"]), "close": r2(last["c"]), "vs_level_pct": r2(100.0 * (last["c"] / cur - 1)),
+                   "time": ampm(last["end"]), "bar_index": last["slot"]}
     if trig:
         vx = (trig["v"] / trig_avg) if trig_avg else None
         res.update(status="triggered", phase="open" if local < close_dt else "after-close",
@@ -751,6 +753,13 @@ def entry_doc(res, now_utc):
            "interval": res["interval"],
            "opening_range": {"high": orr["high"], "low": orr["low"], "minutes": orr["minutes"]} if orr else None,
            "source": "yahoo", "checked_at": iso(now_utc), "reason": res.get("reason")}
+    last = res.get("last") or {}
+    if (res["status"] == "triggered" and t.get("bar_index") is not None and last.get("bar_index") is not None
+            and last["bar_index"] > t["bar_index"]):
+        # newer bars have closed since the trigger: the trigger price is gone, so say what a buy costs now.
+        # trader-exit plans from this price and time unless it is told --at-trigger.
+        doc["late"] = {"price": last["close"], "time": last.get("time"), "bar_start": last["bar_start"],
+                       "bar_index": last["bar_index"], "minutes": res.get("minutes_since")}
     if res["setup"] in ("vwap", "gap"):
         # extra, for people and for the trader-exit flag: trader-exit itself does not read these
         doc["stop_ref"] = res.get("stop_ref")

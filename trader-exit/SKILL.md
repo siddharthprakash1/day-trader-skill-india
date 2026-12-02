@@ -39,7 +39,15 @@ python "${CLAUDE_SKILL_DIR}/exit.py" show                           # the curren
 
 Other flags: `--flat-by 15:00`, `--json`, `--now "2026-11-23 09:46"` (India
 time), `--entry PRICE` with a waiting entry.json to plan ahead, `--setup
-level`, `--offline FILE` (a saved Yahoo chart JSON for an ATR stop).
+level`, `--offline FILE` (a saved Yahoo chart JSON for an ATR stop),
+`--at-trigger` (see late entries below).
+
+Late entries: when `/trader-entry` was run after newer bars had closed, the
+trigger price is gone, so entry.json carries a `late` block with the last
+close. The plan then uses that last close and its time as the entry (and
+says "late entry: it triggered at ... at ..."), so the stop distance, the
+size and the journal all reflect what a buy really costs now. `--at-trigger`
+plans from the trigger bar instead; `--entry PRICE` overrides both.
 
 Symbols are NSE symbols (`TCS`, `RELIANCE`, `M&M`); prices are rupees; every
 time is India Standard Time (UTC+5:30, no daylight saving), worked out by the

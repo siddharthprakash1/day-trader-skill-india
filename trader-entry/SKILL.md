@@ -61,7 +61,7 @@ day bar by bar without waiting.
 | `trader/watchlist.json` | the scanner's hits (`hits[].symbol`), for `watchlist` |
 | `trader/config.json` | `no_entries_before` (09:30) and `no_entries_after` (14:30), India time. Optional |
 | Yahoo chart API | today's bars, `TCS.NS?range=1d&interval=5m` (or `1m`): free, unofficial, can lag. NSE data on Yahoo is typically delayed |
-| `trader/entry.json` | with `check --write`, or when `watch` triggers: symbol, setup, status, time, bar, price, level, opening range. For vwap and gap also `stop_ref`: the natural stop and the `/trader-exit` flag that sets it |
+| `trader/entry.json` | with `check --write`, or when `watch` triggers: symbol, setup, status, time, bar, price, level, opening range. For vwap and gap also `stop_ref`: the natural stop and the `/trader-exit` flag that sets it. When newer bars have closed since the trigger, also `late`: the last close, its time and bar, and the minutes since the trigger, which `/trader-exit` plans from |
 
 ## Clock and calendar
 
