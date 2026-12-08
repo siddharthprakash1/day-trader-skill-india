@@ -195,9 +195,10 @@ Wrote trader/backtest.json.
 ```
 
 What that run says, and no more: in those 60 sessions none of the three
-setups made money before charges on this universe (average R between -0.04
-and 0.00), and the charges, about ₹60 a round trip on an order of up to
-₹40,000, turned that into a steady loss. With `--max-order 0` the same
+setups had an edge before charges on this universe (average R between -0.04
+and +0.00; the opening-range breakout's +₹57,957.33 gross over 15,224 trades
+is under ₹4 a trade), and the charges, about ₹60 a round trip on an order of
+up to ₹40,000, turned that into a steady loss. With `--max-order 0` the same
 cached bars gave -0.15R (orb), -0.21R (vwap) and -0.13R (gap) after charges:
 bigger orders dilute the brokerage, they do not create an edge.
 
