@@ -1,6 +1,6 @@
 # The Day Trader skill, India
 
-14 Claude skills for day trading Indian stocks on NSE: read the market's health, scan for setups, track news and filings, time every entry and exit, replay and backtest before you risk a rupee, and score your practice trades after charges.
+15 Claude skills for day trading Indian stocks on NSE: read the market's health, scan for setups, track news and filings, time every entry and exit, replay and backtest before you risk a rupee, estimate a company's intrinsic value, and score your practice trades after charges.
 
 Free, MIT, no signup, no API key. The tools are plain Python that read free
 public data: Yahoo Finance charts and quarterly figures for NSE symbols,
@@ -73,7 +73,7 @@ method works.
 The tools need Python 3.8 or newer. Nothing to pip install. On Windows the
 command is `python`; on macOS and Linux it is usually `python3`.
 
-## The fourteen
+## The fifteen
 
 | command | job | what it does |
 | --- | --- | --- |
@@ -91,6 +91,7 @@ command is `python`; on macOS and Linux it is usually `python3`.
 | `/trader-insider` | Insider and Big-Deals Tracker | Reads NSE's bulk and block deals and the insider-trading and takeover disclosures as they are published. |
 | `/trader-journal` | Practice Journal | Scores every practice trade against what the price really did, after brokerage and taxes, and keeps the scoreboard. |
 | `/trader-backtest` | Setup Backtest | Runs each setup over the last 60 days of 5-minute bars across many stocks and reports the results after charges, with the caveats. |
+| `/trader-value` | Intrinsic Value | Estimates what a company might be worth (DCF on free cash flow, Graham number, a sensitivity grid) and what growth the current price assumes, with every input shown. Research, not a day-trade signal. |
 
 The original's earnings analyst read SEC filings and its eleventh skill
 tracked US Congress trade disclosures. Here the analyst reads Yahoo's
@@ -108,6 +109,7 @@ market -> scanner -> news -> entry -> exit -> timemachine -> budget -> risk -> b
 alerts: stop, target, flat by 3:00 PM                                         (while it is open)
 journal: score it after the close, read the scoreboard                        (every day)
 backtest: which setup held up over the last 60 days, after charges            (now and then)
+value: what the business might be worth and what growth the price assumes   (research, not a day-trade signal)
 news / analyst / insider                                                      (on a schedule)
 ```
 
@@ -177,6 +179,7 @@ python trader-journal/journal.py charges --plan                       # what the
 python trader-journal/journal.py score                                # score the day's trades
 python trader-journal/journal.py report                               # the scoreboard
 python trader-backtest/backtest.py run --universe nifty500 --limit 40 # each setup over 60 days, after charges
+python trader-value/value.py TCS                                      # DCF, reverse DCF, Graham number, grid
 ```
 
 ```bash
@@ -294,6 +297,7 @@ trader-insider/     SKILL.md, deals.py
 trader-journal/     SKILL.md, journal.py
 trader-market/      SKILL.md, market.py
 trader-backtest/    SKILL.md, backtest.py
+trader-value/       SKILL.md, value.py
 tests/              unittest suite + offline fixtures
 media/              the README pictures: a recorded replay, its source text and render.py
 ```

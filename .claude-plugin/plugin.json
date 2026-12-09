@@ -1,7 +1,7 @@
 {
   "name": "day-trader-skill-india",
-  "description": "14 Claude skills for day trading Indian stocks on NSE: read the market's health, scan for setups, track news and filings, time every entry and exit, replay and backtest before you risk a rupee, and score your practice trades after charges.",
-  "version": "1.3.0",
+  "description": "15 Claude skills for day trading Indian stocks on NSE: read the market's health, scan for setups, track news and filings, time every entry and exit, replay and backtest before you risk a rupee, estimate a company's intrinsic value, and score your practice trades after charges.",
+  "version": "1.4.0",
   "author": {
     "name": "siddharthprakash1",
     "url": "https://github.com/siddharthprakash1"
